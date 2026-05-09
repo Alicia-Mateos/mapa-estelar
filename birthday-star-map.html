@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mapa Estelar de Cumpleaños</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #2a1854;
+    --cream: #f4e4b8;
+    --coral: #e96565;
+    --yellow: #f5c731;
+    --lavender: #b89ce0;
+    --orange: #ee8b4a;
+    --ink: #f4e4b8;
+    --ink-dim: rgba(244, 228, 184, 0.65);
+    --focus-outer: rgba(244, 228, 184, 0.95);
+    --focus-inner: rgba(42, 24, 84, 0.92);
+    /* Contrast-safe text colors */
+    --text-on-dark: rgba(244, 228, 184, 0.98);
+    --text-on-dark-muted: rgba(244, 228, 184, 0.86);
+    --text-on-light: #160a2c;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0; padding: 0;
+    width: 100%; height: 100%;
+    background: var(--bg-deep);
+    color: var(--ink);
+    font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    overflow: hidden;
+  }
+
+  #starCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    z-index: 0;
+  }
+
+  /* Title top-left */
+  .brand {
+    position: fixed;
+    top: 36px;
+    left: 48px;
+    z-index: 10;
+    color: var(--cream);
+    font-family: 'Fraunces', ui-serif, Georgia, serif;
+    font-weight: 600;
+    font-size: 22px;
+    letter-spacing: 0.18em;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.5);
+    pointer-events: none;
+  }
+
+  .brand .sub {
+    display: block;
+    margin-top: 4px;
+    font-family: 'Caveat', ui-rounded, system-ui, cursive;
+    font-weight: 700;
+    font-size: 26px;
+    letter-spacing: 0.02em;
+    color: var(--yellow);
+    transform: rotate(-2deg);
+    transform-origin: left;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.55);
+  }
+
+  /* Zodiac tag top-right */
+  .zodiac-tag {
+    position: fixed;
+    top: 36px;
+    right: 48px;
+    z-index: 10;
+    text-align: right;
+    /* Ensure AA contrast over starfield */
+    color: var(--text-on-dark-muted);
+    font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    font-style: italic;
+    font-size: 18px;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.75);
+    opacity: 0;
+    transition: opacity 0.5s;
+    pointer-events: none;
+  }
+
+  .zodiac-tag.visible { opacity: 1; }
+
+  /* Audio play/pause (opt-in autoplay) */
+  .audio-fab {
+    position: fixed;
+    right: 50px;
+    bottom: 50px;
+    top: auto;
+    z-index: 11;
+    appearance: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 2px solid rgba(244, 228, 184, 0.55);
+    background: linear-gradient(180deg, rgba(244, 228, 184, 0.55), rgba(244, 228, 184, 0.28));
+    cursor: pointer;
+    box-shadow:
+      0 18px 45px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    display: grid;
+    place-items: center;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    position: fixed;
+    overflow: hidden;
+  }
+
+  .audio-fab::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0.18;
+    background-image:
+      radial-gradient(rgba(255,255,255,0.26) 0.8px, transparent 0.9px),
+      radial-gradient(rgba(0,0,0,0.22) 0.7px, transparent 0.8px);
+    background-size: 5px 5px, 6px 6px;
+    background-position: 0 0, 2px 2px;
+    mix-blend-mode: overlay;
+    filter: contrast(130%);
+    z-index: 0;
+  }
+
+  .audio-fab > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .audio-fab[data-state="playing"] {
+    background: linear-gradient(180deg, rgba(245, 199, 49, 0.75), rgba(245, 199, 49, 0.38));
+  }
+
+  .audio-fab svg {
+    width: 24px;
+    height: 24px;
+    fill: #1a0b33;
+  }
+
+  .audio-fab .icon-pause { display: none; }
+  .audio-fab[data-state="playing"] .icon-play { display: none; }
+  .audio-fab[data-state="playing"] .icon-pause { display: block; }
+
+  .audio-fab:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--focus-inner),
+      0 0 0 6px var(--focus-outer),
+      0 18px 45px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+
+  @media (max-width: 640px) {
+    .audio-fab { right: 30px; top: 30px; bottom: auto; }
+  }
+
+  .zodiac-tag .name {
+    display: block;
+    color: var(--yellow);
+    font-style: normal;
+    font-family: 'Fraunces', ui-serif, Georgia, serif;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    font-size: 36px;
+    margin-top: 2px;
+    transform: rotate(2deg);
+    transform-origin: right;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.65);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* Zodiac badge icon (illustration-like, non-emoji glyph inside) */
+  .zodiac-tag .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-right: 10px;
+    border-radius: 12px;
+    background: rgba(184, 156, 224, 0.95);
+    border: 2px solid rgba(42, 24, 84, 0.9);
+    box-shadow:
+      0 10px 22px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    color: var(--cream);
+    font-family: 'Fraunces', ui-serif, Georgia, serif;
+    font-weight: 700;
+    font-size: 22px;
+    line-height: 1;
+    text-shadow: 0 2px 0 rgba(42, 24, 84, 0.55);
+    transform: rotate(-6deg);
+    position: relative;
+    overflow: hidden;
+    vertical-align: middle;
+  }
+
+  .zodiac-tag .badge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.22;
+    background-image: radial-gradient(rgba(255,255,255,0.22) 0.8px, transparent 0.9px);
+    background-size: 7px 7px;
+  }
+
+  /* Floating editor */
+  .floating-panel {
+    position: fixed;
+    bottom: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    padding: 14px 18px;
+    /* Keep glass feel but ensure AA contrast for small text */
+    background: linear-gradient(180deg, rgba(32, 16, 72, 0.92), rgba(32, 16, 72, 0.82));
+    border: 1.5px solid rgba(244, 228, 184, 0.55);
+    border-radius: 999px;
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    box-shadow:
+      0 18px 55px rgba(0, 0, 0, 0.55),
+      0 1px 0 rgba(255, 255, 255, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 -10px 30px rgba(0, 0, 0, 0.18);
+    max-width: calc(100vw - 32px);
+    overflow: hidden;
+    position: fixed;
+  }
+
+  .floating-panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0.22;
+    background-image:
+      radial-gradient(rgba(255,255,255,0.26) 0.8px, transparent 0.9px),
+      radial-gradient(rgba(0,0,0,0.22) 0.7px, transparent 0.8px);
+    background-size: 5px 5px, 6px 6px;
+    background-position: 0 0, 2px 2px;
+    mix-blend-mode: overlay;
+    z-index: 0;
+    filter: contrast(130%);
+  }
+
+  .floating-panel > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .floating-panel .form-error {
+    width: 100%;
+    color: var(--text-on-dark);
+    background: rgba(233, 101, 101, 0.18);
+    border: 1px solid rgba(233, 101, 101, 0.35);
+    padding: 10px 12px;
+    border-radius: 14px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+    font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+
+  .floating-panel .form-error[hidden] { display: none; }
+
+  .floating-panel .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .floating-panel label {
+    font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    font-size: 13px;
+    color: var(--text-on-dark);
+    padding-left: 16px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    text-shadow: 0 1px 0 rgba(20, 10, 40, 0.7);
+  }
+
+  .floating-panel input {
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.42));
+    border: 1px solid rgba(244, 228, 184, 0.45);
+    color: var(--text-on-dark);
+    padding: 9px 14px;
+    font-size: 15px;
+    font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    border-radius: 999px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 180px;
+    min-height: 44px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.10),
+      inset 0 -8px 18px rgba(0, 0, 0, 0.25);
+  }
+
+  .floating-panel input[aria-invalid="true"] {
+    border-color: rgba(233, 101, 101, 0.7);
+    box-shadow: 0 0 0 3px rgba(233, 101, 101, 0.18);
+  }
+
+  .floating-panel input::placeholder {
+    /* Target AA even for placeholder */
+    color: var(--text-on-dark-muted);
+    font-style: italic;
+  }
+
+  .floating-panel input:focus {
+    border-color: var(--yellow);
+    box-shadow:
+      0 0 0 3px rgba(245, 199, 49, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.10),
+      inset 0 -8px 18px rgba(0, 0, 0, 0.25);
+  }
+
+  .floating-panel input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.85) sepia(0.6) hue-rotate(-15deg) saturate(2);
+    cursor: pointer;
+    opacity: 0.8;
+  }
+
+  .floating-panel .divider-v {
+    width: 1px;
+    align-self: stretch;
+    background: linear-gradient(180deg, transparent, rgba(244, 228, 184, 0.35), transparent);
+    margin: 0 4px;
+  }
+
+  .row-actions { display: flex; gap: 10px; }
+
+  .btn {
+    background: linear-gradient(180deg, rgba(233, 101, 101, 0.95), rgba(233, 101, 101, 0.78));
+    color: var(--text-on-light);
+    border: 2px solid rgba(42, 24, 84, 0.85);
+    padding: 11px 22px;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 999px;
+    transition: transform 0.15s, box-shadow 0.2s, background 0.2s;
+    white-space: nowrap;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow:
+      0 10px 26px rgba(0, 0, 0, 0.35),
+      0 4px 0 rgba(42, 24, 84, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0.18;
+    background-image:
+      radial-gradient(rgba(255,255,255,0.26) 0.8px, transparent 0.9px),
+      radial-gradient(rgba(0,0,0,0.22) 0.7px, transparent 0.8px);
+    background-size: 5px 5px, 6px 6px;
+    background-position: 0 0, 2px 2px;
+    mix-blend-mode: overlay;
+    z-index: 0;
+    filter: contrast(130%);
+  }
+
+  .btn > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 rgba(42, 24, 84, 0.4);
+    background: linear-gradient(180deg, rgba(238, 139, 74, 0.95), rgba(238, 139, 74, 0.78));
+  }
+
+  .btn:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 0 rgba(42, 24, 84, 0.4);
+  }
+
+  .btn-icon {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: linear-gradient(180deg, rgba(245, 199, 49, 0.95), rgba(245, 199, 49, 0.78));
+    border: 2px solid rgba(42, 24, 84, 0.85);
+    color: var(--text-on-light);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 18px;
+    font-weight: bold;
+    box-shadow:
+      0 10px 26px rgba(0, 0, 0, 0.35),
+      0 4px 0 rgba(42, 24, 84, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-icon::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0.18;
+    background-image:
+      radial-gradient(rgba(255,255,255,0.26) 0.8px, transparent 0.9px),
+      radial-gradient(rgba(0,0,0,0.22) 0.7px, transparent 0.8px);
+    background-size: 5px 5px, 6px 6px;
+    background-position: 0 0, 2px 2px;
+    mix-blend-mode: overlay;
+    z-index: 0;
+    filter: contrast(130%);
+  }
+
+  .btn-icon > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .btn-icon svg {
+    width: 18px;
+    height: 18px;
+    stroke: var(--text-on-light);
+    stroke-width: 2.8;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 1px 0 rgba(244, 228, 184, 0.2));
+  }
+
+  .btn-icon:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 rgba(42, 24, 84, 0.4);
+  }
+
+  .btn-icon:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  /* Focus visible (WCAG 2.4.7 / 2.4.11) */
+  .btn:focus-visible,
+  .btn-icon:focus-visible,
+  .floating-panel input:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--focus-inner),
+      0 0 0 5px var(--focus-outer),
+      0 10px 26px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Mobile */
+  @media (max-width: 640px) {
+    .brand { top: 30px; left: 30px; font-size: 16px; }
+    .brand .sub { font-size: 20px; }
+    .zodiac-tag {
+      top: auto;
+      right: 30px;
+      bottom: auto;
+      font-size: 13px;
+      max-width: calc(100vw - 60px);
+    }
+    .zodiac-tag .name { font-size: 24px; }
+    .zodiac-tag .badge { width: 38px; height: 38px; font-size: 20px; }
+    .floating-panel {
+      flex-direction: column;
+      border-radius: 22px;
+      padding: 14px;
+      gap: 10px;
+      left: 30px;
+      right: 30px;
+      transform: none;
+      width: auto;
+      bottom: 30px;
+    }
+    .floating-panel .divider-v { display: none; }
+    .floating-panel input { width: 100%; }
+    .floating-panel .field { width: 100%; }
+    .floating-panel label { padding-left: 4px; }
+    .row-actions { width: 100%; }
+    .btn { flex: 1; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="starCanvas"></canvas>
+
+<div class="brand">
+  MAPA ESTELAR
+  <span class="sub">tu cielo de cumpleaños</span>
+</div>
+
+<button class="audio-fab" id="audioToggle" type="button" data-state="paused" aria-label="Reproducir música" title="Reproducir / pausar música">
+  <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="M8 5v14l12-7z"></path>
+  </svg>
+  <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="M7 5h4v14H7zM13 5h4v14h-4z"></path>
+  </svg>
+  <span class="sr-only" id="audioToggleText">Reproducir música</span>
+</button>
+<audio id="bgAudio" preload="auto" loop>
+  <source src="'City of Stars' (Duet ft. Ryan Gosling, Emma Stone) - La La Land Original Motion Picture Soundtrack [GTWqwSNQCcg].mp3" type="audio/mpeg" />
+</audio>
+
+<div class="zodiac-tag" id="zodiacTag" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<form class="floating-panel" id="controlsForm" novalidate>
+  <div class="form-error" id="formError" role="alert" aria-live="assertive" hidden></div>
+  <div class="field">
+    <label for="date">fecha</label>
+    <input type="date" id="date" required aria-describedby="formHelp" />
+  </div>
+  <div class="divider-v"></div>
+  <div class="field">
+    <label for="city">ciudad</label>
+    <input type="text" id="city" placeholder="Madrid, España" autocomplete="address-level2" required aria-describedby="formHelp" />
+  </div>
+  <div class="row-actions">
+    <button class="btn" id="generateBtn" type="submit">Generar</button>
+    <button class="btn-icon" id="downloadBtn" type="button" title="Descargar póster" aria-label="Descargar póster" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 3v11"></path>
+        <path d="M7 11l5 5 5-5"></path>
+        <path d="M5 21h14"></path>
+      </svg>
+      <span class="sr-only">Descargar póster</span>
+    </button>
+  </div>
+  <span class="sr-only" id="formHelp">Completa fecha y ciudad, y luego pulsa Generar para ver tu mapa. Después podrás descargar el póster.</span>
+</form>
+
+<script>
+// ---------- PALETTE ----------
+const PAL = {
+  skyTop: '#1f1147',
+  skyMid: '#33205c',
+  skyHorizon: '#5a2d6f',
+  mountainBack: '#5a3a87',
+  mountainMid: '#3e2470',
+  mountainCoral: '#d65f6e',
+  mountainPink: '#a8557d',
+  mountainFront: '#1d1138',
+  cream: '#f4e4b8',
+  yellow: '#f5c731',
+  coral: '#e96565',
+  orange: '#ee8b4a',
+  lavender: '#b89ce0',
+  purple: '#2a1854',
+};
+
+// ---------- ZODIAC ----------
+const ZODIAC = [
+  { key:'capricorn', name:'Capricornus', symbol:'♑', rangeStart:[12,22], rangeEnd:[1,19],
+    stars:[{x:0.10,y:0.20,m:1.0},{x:0.22,y:0.30,m:0.8},{x:0.38,y:0.45,m:0.7},{x:0.55,y:0.55,m:0.6},{x:0.72,y:0.50,m:0.7},{x:0.85,y:0.35,m:0.9},{x:0.65,y:0.30,m:0.7},{x:0.45,y:0.20,m:0.8}],
+    lines:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0]] },
+  { key:'aquarius', name:'Aquarius', symbol:'♒', rangeStart:[1,20], rangeEnd:[2,18],
+    stars:[{x:0.15,y:0.25,m:0.9},{x:0.30,y:0.35,m:0.7},{x:0.45,y:0.30,m:0.8},{x:0.60,y:0.40,m:0.6},{x:0.75,y:0.35,m:0.7},{x:0.55,y:0.55,m:0.5},{x:0.50,y:0.70,m:0.6},{x:0.40,y:0.80,m:0.5},{x:0.62,y:0.78,m:0.5}],
+    lines:[[0,1],[1,2],[2,3],[3,4],[3,5],[5,6],[6,7],[6,8]] },
+  { key:'pisces', name:'Pisces', symbol:'♓', rangeStart:[2,19], rangeEnd:[3,20],
+    stars:[{x:0.10,y:0.20,m:0.7},{x:0.20,y:0.35,m:0.6},{x:0.35,y:0.45,m:0.8},{x:0.50,y:0.55,m:0.6},{x:0.65,y:0.50,m:0.5},{x:0.78,y:0.40,m:0.7},{x:0.85,y:0.25,m:0.9},{x:0.45,y:0.70,m:0.5},{x:0.55,y:0.80,m:0.6}],
+    lines:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[3,7],[7,8]] },
+  { key:'aries', name:'Aries', symbol:'♈', rangeStart:[3,21], rangeEnd:[4,19],
+    stars:[{x:0.15,y:0.55,m:0.9},{x:0.40,y:0.40,m:1.0},{x:0.65,y:0.35,m:0.8},{x:0.85,y:0.50,m:0.6}],
+    lines:[[0,1],[1,2],[2,3]] },
+  { key:'taurus', name:'Taurus', symbol:'♉', rangeStart:[4,20], rangeEnd:[5,20],
+    stars:[{x:0.50,y:0.55,m:1.2},{x:0.40,y:0.45,m:0.7},{x:0.30,y:0.40,m:0.6},{x:0.60,y:0.45,m:0.6},{x:0.20,y:0.30,m:0.7},{x:0.15,y:0.15,m:0.8},{x:0.78,y:0.30,m:0.8},{x:0.85,y:0.18,m:0.9}],
+    lines:[[5,4],[4,2],[2,1],[1,0],[0,3],[3,6],[6,7]] },
+  { key:'gemini', name:'Gemini', symbol:'♊', rangeStart:[5,21], rangeEnd:[6,20],
+    stars:[{x:0.30,y:0.15,m:1.0},{x:0.60,y:0.18,m:1.1},{x:0.32,y:0.35,m:0.7},{x:0.58,y:0.38,m:0.7},{x:0.30,y:0.55,m:0.6},{x:0.55,y:0.58,m:0.6},{x:0.25,y:0.78,m:0.7},{x:0.50,y:0.80,m:0.7},{x:0.70,y:0.75,m:0.5}],
+    lines:[[0,2],[2,4],[4,6],[1,3],[3,5],[5,7],[7,8]] },
+  { key:'cancer', name:'Cancer', symbol:'♋', rangeStart:[6,21], rangeEnd:[7,22],
+    stars:[{x:0.50,y:0.45,m:0.7},{x:0.30,y:0.30,m:0.6},{x:0.70,y:0.30,m:0.5},{x:0.55,y:0.65,m:0.6},{x:0.25,y:0.75,m:0.5}],
+    lines:[[1,0],[2,0],[0,3],[3,4]] },
+  { key:'leo', name:'Leo', symbol:'♌', rangeStart:[7,23], rangeEnd:[8,22],
+    stars:[{x:0.20,y:0.65,m:1.2},{x:0.30,y:0.50,m:0.8},{x:0.35,y:0.35,m:0.9},{x:0.45,y:0.25,m:0.7},{x:0.55,y:0.20,m:0.6},{x:0.65,y:0.30,m:0.6},{x:0.55,y:0.70,m:0.7},{x:0.85,y:0.55,m:1.0}],
+    lines:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,2],[0,6],[6,7],[7,5]] },
+  { key:'virgo', name:'Virgo', symbol:'♍', rangeStart:[8,23], rangeEnd:[9,22],
+    stars:[{x:0.20,y:0.20,m:0.7},{x:0.30,y:0.35,m:0.8},{x:0.45,y:0.45,m:0.7},{x:0.55,y:0.55,m:0.9},{x:0.50,y:0.75,m:1.1},{x:0.70,y:0.40,m:0.7},{x:0.85,y:0.30,m:0.6},{x:0.65,y:0.25,m:0.5}],
+    lines:[[0,1],[1,2],[2,3],[3,4],[3,5],[5,6],[5,7]] },
+  { key:'libra', name:'Libra', symbol:'♎', rangeStart:[9,23], rangeEnd:[10,22],
+    stars:[{x:0.50,y:0.30,m:0.9},{x:0.20,y:0.55,m:0.8},{x:0.80,y:0.55,m:0.8},{x:0.30,y:0.75,m:0.6},{x:0.70,y:0.75,m:0.6}],
+    lines:[[1,0],[0,2],[1,3],[3,4],[4,2]] },
+  { key:'scorpio', name:'Scorpius', symbol:'♏', rangeStart:[10,23], rangeEnd:[11,21],
+    stars:[{x:0.15,y:0.20,m:0.7},{x:0.25,y:0.30,m:0.8},{x:0.35,y:0.40,m:1.2},{x:0.45,y:0.50,m:0.7},{x:0.55,y:0.55,m:0.7},{x:0.62,y:0.65,m:0.6},{x:0.70,y:0.78,m:0.7},{x:0.80,y:0.72,m:0.6},{x:0.78,y:0.58,m:0.6}],
+    lines:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8]] },
+  { key:'sagittarius', name:'Sagittarius', symbol:'♐', rangeStart:[11,22], rangeEnd:[12,21],
+    stars:[{x:0.25,y:0.30,m:0.8},{x:0.45,y:0.30,m:0.9},{x:0.65,y:0.30,m:0.7},{x:0.25,y:0.55,m:0.8},{x:0.45,y:0.55,m:1.0},{x:0.65,y:0.55,m:0.7},{x:0.78,y:0.45,m:0.6},{x:0.78,y:0.65,m:0.6}],
+    lines:[[0,1],[1,2],[0,3],[2,5],[3,4],[4,5],[5,6],[5,7]] }
+];
+
+const ZODIAC_ES = {
+  'Capricornus':'Capricornio','Aquarius':'Acuario','Pisces':'Piscis','Aries':'Aries',
+  'Taurus':'Tauro','Gemini':'Géminis','Cancer':'Cáncer','Leo':'Leo','Virgo':'Virgo',
+  'Libra':'Libra','Scorpius':'Escorpio','Sagittarius':'Sagitario'
+};
+
+function getZodiac(date) {
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  for (const z of ZODIAC) {
+    const [sm, sd] = z.rangeStart;
+    const [em, ed] = z.rangeEnd;
+    if (sm > em) {
+      if ((m === sm && d >= sd) || (m === em && d <= ed) || (m > sm) || (m < em)) return z;
+    } else {
+      if ((m === sm && d >= sd) || (m === em && d <= ed) || (m > sm && m < em)) return z;
+    }
+  }
+  return ZODIAC[0];
+}
+
+// ---------- RNG ----------
+function mulberry32(seed) {
+  return function() {
+    let t = seed += 0x6D2B79F5;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashString(s) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+
+// ---------- GRAIN ----------
+let grainPattern = null;
+function getGrainPattern(ctx, opacity = 0.18) {
+  if (grainPattern && grainPattern._opacity === opacity) return grainPattern;
+  const size = 220;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const cx = c.getContext('2d');
+  const img = cx.createImageData(size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.random() < 0.5 ? 0 : 255;
+    img.data[i] = v;
+    img.data[i+1] = v;
+    img.data[i+2] = v;
+    img.data[i+3] = Math.random() * opacity * 255;
+  }
+  cx.putImageData(img, 0, 0);
+  grainPattern = ctx.createPattern(c, 'repeat');
+  grainPattern._opacity = opacity;
+  return grainPattern;
+}
+
+function applyGrain(ctx, x, y, w, h, opacity = 0.16) {
+  ctx.save();
+  ctx.fillStyle = getGrainPattern(ctx, opacity);
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+}
+
+// ---------- SHAPES ----------
+function drawNStar(ctx, cx, cy, outer, inner, points, rotation = 0, fill, stroke) {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = rotation + (i * Math.PI) / points;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+}
+
+// 4-point sparkle (cross with curved sides) - approximated with narrow 4-point star
+function drawSparkle(ctx, cx, cy, size, color, rotation = 0) {
+  drawNStar(ctx, cx, cy, size, size * 0.18, 4, rotation, color);
+}
+
+// ---------- DRAW ----------
+function drawScene(ctx, opts) {
+  const { width, height, dateStr, cityStr, dateLabel, mode } = opts;
+  const date = dateStr ? new Date(dateStr + 'T00:00:00') : null;
+  const zodiac = date ? getZodiac(date) : null;
+  const seedKey = (dateStr || 'empty') + '|' + (cityStr || '').toLowerCase();
+  const seed = hashString(seedKey);
+  const rng = mulberry32(seed || 1);
+
+  // Border thickness
+  const borderW = mode === 'poster' ? Math.round(width * 0.05) : Math.max(20, Math.round(Math.min(width, height) * 0.025));
+
+  // Sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, height);
+  sky.addColorStop(0, PAL.skyTop);
+  sky.addColorStop(0.45, PAL.skyMid);
+  sky.addColorStop(0.85, PAL.skyHorizon);
+  sky.addColorStop(1, PAL.mountainCoral);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, height);
+
+  // Overall light grain on sky
+  applyGrain(ctx, 0, 0, width, height, 0.12);
+
+  // Sky atmospheric darker bands (like in reference)
+  ctx.save();
+  ctx.fillStyle = 'rgba(20, 10, 50, 0.35)';
+  // wavy band 1
+  ctx.beginPath();
+  ctx.moveTo(0, height * 0.05);
+  ctx.bezierCurveTo(width * 0.2, height * 0.15, width * 0.5, 0, width * 0.7, height * 0.1);
+  ctx.bezierCurveTo(width * 0.85, height * 0.18, width * 0.95, height * 0.05, width, height * 0.12);
+  ctx.lineTo(width, 0);
+  ctx.lineTo(0, 0);
+  ctx.closePath();
+  ctx.fill();
+  // wavy darker band middle
+  ctx.fillStyle = 'rgba(15, 5, 40, 0.22)';
+  ctx.beginPath();
+  ctx.moveTo(0, height * 0.32);
+  ctx.bezierCurveTo(width * 0.25, height * 0.42, width * 0.5, height * 0.28, width * 0.75, height * 0.36);
+  ctx.bezierCurveTo(width * 0.9, height * 0.4, width, height * 0.32, width, height * 0.38);
+  ctx.lineTo(width, height * 0.46);
+  ctx.bezierCurveTo(width * 0.75, height * 0.52, width * 0.5, height * 0.4, width * 0.25, height * 0.5);
+  ctx.bezierCurveTo(width * 0.1, height * 0.55, 0, height * 0.5, 0, height * 0.46);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Background scattered tiny sparkles (cream)
+  const skyArea = height * 0.62;
+  const sparkleCount = Math.round((width * skyArea) / 9000);
+  for (let i = 0; i < sparkleCount; i++) {
+    const x = rng() * width;
+    const y = rng() * skyArea;
+    const sz = 1 + rng() * 2.2;
+    ctx.fillStyle = `rgba(244, 228, 184, ${0.5 + rng() * 0.5})`;
+    ctx.beginPath();
+    ctx.arc(x, y, sz, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Scattered 4-point sparkles in white/cream
+  const decoSparkles = Math.round((width * skyArea) / 30000);
+  for (let i = 0; i < decoSparkles; i++) {
+    const x = rng() * width;
+    const y = rng() * skyArea * 0.9;
+    const sz = 3 + rng() * 5.5;
+    drawSparkle(ctx, x, y, sz, PAL.cream, rng() * Math.PI);
+  }
+
+  // ------------- CONSTELLATION -------------
+  // Position: place in upper sky region
+  let zodiacInfo = null;
+  if (zodiac) {
+    const zoneW = width * 0.55;
+    const zoneH = height * 0.42;
+    const zoneX = width * 0.22 + (rng() - 0.5) * width * 0.05;
+    const zoneY = height * 0.08 + (rng() - 0.5) * height * 0.05;
+
+    const projected = zodiac.stars.map(s => ({
+      x: zoneX + s.x * zoneW,
+      y: zoneY + s.y * zoneH,
+      m: s.m
+    }));
+
+    // Connecting lines (cream, thin, with grainy feel via dashed segments)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(244, 228, 184, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    zodiac.lines.forEach(([a, b]) => {
+      ctx.moveTo(projected[a].x, projected[a].y);
+      ctx.lineTo(projected[b].x, projected[b].y);
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    // Highlighted zodiac stars - 8-pointed in yellow/coral, varied
+    projected.forEach((p, i) => {
+      const starScale = mode === 'poster' ? 1 : 0.55;
+      const baseSize = (14 + p.m * 16) * starScale;
+      // glow halo
+      const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, baseSize * 1.7);
+      glow.addColorStop(0, 'rgba(245, 199, 49, 0.28)');
+      glow.addColorStop(1, 'rgba(245, 199, 49, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, baseSize * 1.55, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Alternate yellow / coral colors for variety like reference
+      const isHero = p.m >= 0.9;
+      const color = isHero
+        ? (i % 2 === 0 ? PAL.yellow : PAL.coral)
+        : PAL.cream;
+
+      const points = isHero ? 8 : 4;
+      const inner = isHero ? baseSize * 0.42 : baseSize * 0.22;
+      drawNStar(ctx, p.x, p.y, baseSize, inner, points, (rng() * Math.PI), color);
+
+      // Inner highlight dot
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.beginPath();
+      ctx.arc(p.x - baseSize * 0.18, p.y - baseSize * 0.18, baseSize * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  // ------------- COMET -------------
+  // Random comet position seeded
+  const cometX1 = width * (0.55 + rng() * 0.25);
+  const cometY1 = height * (0.18 + rng() * 0.15);
+  const cometLen = width * 0.16;
+  const cometAngle = -0.35 + rng() * 0.2;
+  const cometX2 = cometX1 - Math.cos(cometAngle) * cometLen;
+  const cometY2 = cometY1 - Math.sin(cometAngle) * cometLen;
+
+  // Comet trail (3 lines)
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const offset = (i - 1) * 4;
+    const grad = ctx.createLinearGradient(cometX1, cometY1, cometX2, cometY2);
+    grad.addColorStop(0, i === 1 ? PAL.coral : PAL.orange);
+    grad.addColorStop(1, 'rgba(238, 139, 74, 0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 3 - Math.abs(i - 1);
+    ctx.beginPath();
+    ctx.moveTo(cometX1 + Math.sin(cometAngle) * offset * 0.3,
+               cometY1 - Math.cos(cometAngle) * offset * 0.3);
+    ctx.lineTo(cometX2 + Math.sin(cometAngle) * offset,
+               cometY2 - Math.cos(cometAngle) * offset);
+    ctx.stroke();
+  }
+  // Comet head
+  ctx.fillStyle = PAL.coral;
+  ctx.beginPath();
+  ctx.arc(cometX1, cometY1, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = PAL.yellow;
+  ctx.beginPath();
+  ctx.arc(cometX1 - 1, cometY1 - 1, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // ------------- MOUNTAINS -------------
+  // Mountain horizon line at y = height * 0.62
+  function mountainPath(yBase, amp, wavelength, phase, peakCount = 4) {
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    ctx.lineTo(0, yBase + amp);
+    const step = width / (peakCount * 4);
+    for (let x = 0; x <= width + step; x += step) {
+      const phaseShift = (x / wavelength) * Math.PI * 2 + phase;
+      const y = yBase + Math.sin(phaseShift) * amp + Math.sin(phaseShift * 1.7) * (amp * 0.4);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(width, height);
+    ctx.closePath();
+  }
+
+  // Far mountain (back, light purple)
+  ctx.fillStyle = PAL.mountainBack;
+  mountainPath(height * 0.62, height * 0.06, width * 0.35, rng() * Math.PI * 2, 3);
+  ctx.fill();
+  applyGrain(ctx, 0, height * 0.55, width, height * 0.45, 0.15);
+
+  // Mid mountain (deep purple)
+  ctx.fillStyle = PAL.mountainMid;
+  mountainPath(height * 0.7, height * 0.08, width * 0.4, rng() * Math.PI * 2, 3);
+  ctx.fill();
+
+  // Coral/pink mountain layer
+  ctx.save();
+  ctx.fillStyle = PAL.mountainCoral;
+  mountainPath(height * 0.78, height * 0.06, width * 0.5, rng() * Math.PI * 2, 4);
+  ctx.fill();
+  // grain on coral
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = getGrainPattern(ctx, 0.22);
+  ctx.fillRect(0, height * 0.7, width, height * 0.3);
+  ctx.restore();
+
+  // Pink mid mountain
+  ctx.fillStyle = PAL.mountainPink;
+  mountainPath(height * 0.86, height * 0.05, width * 0.45, rng() * Math.PI * 2, 4);
+  ctx.fill();
+
+  // Front mountain (darkest)
+  ctx.fillStyle = PAL.mountainFront;
+  mountainPath(height * 0.93, height * 0.04, width * 0.3, rng() * Math.PI * 2, 5);
+  ctx.fill();
+  applyGrain(ctx, 0, height * 0.85, width, height * 0.15, 0.18);
+
+  // ------------- DECORATIVE BORDER -------------
+  drawCheckeredBorder(ctx, width, height, borderW, rng);
+
+  // ------------- POSTER MODE TEXT -------------
+  if (mode === 'poster' && zodiac) {
+    const isLandscape = width / height >= 1.2;
+    const innerX = borderW;
+    const innerY = borderW;
+    const innerW = width - borderW * 2;
+    const innerH = height - borderW * 2;
+    const base = Math.min(width, height);
+
+    function roundRectPath(x, y, w, h, r) {
+      const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function drawZodiacBadge(cx, cy, size, glyph) {
+      const x = cx - size / 2;
+      const y = cy - size / 2;
+      const r = Math.round(size * 0.28);
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.35)';
+      ctx.shadowBlur = Math.round(size * 0.35);
+      ctx.shadowOffsetY = Math.round(size * 0.08);
+
+      roundRectPath(x, y, size, size, r);
+      ctx.fillStyle = 'rgba(184, 156, 224, 0.95)'; // lavender badge like web
+      ctx.fill();
+      ctx.lineWidth = Math.max(2, Math.round(size * 0.06));
+      ctx.strokeStyle = 'rgba(42, 24, 84, 0.9)';
+      ctx.stroke();
+
+      // Grain overlay on badge (subtle)
+      ctx.shadowColor = 'transparent';
+      ctx.globalAlpha = 0.22;
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = getGrainPattern(ctx, 0.22);
+      ctx.fillRect(x, y, size, size);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+
+      // Glyph (force text presentation to avoid emoji)
+      ctx.fillStyle = 'rgba(244, 228, 184, 0.98)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(42, 24, 84, 0.55)';
+      ctx.shadowBlur = Math.round(size * 0.18);
+      ctx.shadowOffsetY = Math.round(size * 0.05);
+      ctx.font = `700 ${Math.round(size * 0.58)}px Fraunces, serif`;
+      ctx.fillText(`${glyph}\uFE0E`, cx, cy + Math.round(size * 0.02));
+      ctx.restore();
+    }
+
+    // Top title (nicer in 16:9)
+    if (isLandscape) {
+      const titleX = innerX + innerW * 0.05;
+      const titleY = innerY + innerH * 0.08;
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = 'rgba(244, 228, 184, 0.98)';
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 2;
+      ctx.font = `700 ${Math.round(base * 0.07)}px Fraunces, serif`;
+      ctx.fillText('MAPA ESTELAR', titleX, titleY);
+
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = PAL.yellow;
+      ctx.font = `700 ${Math.round(base * 0.045)}px Caveat, cursive`;
+      ctx.fillText('tu cielo de cumpleaños', titleX, titleY + Math.round(base * 0.05));
+      ctx.restore();
+    }
+
+    // Bottom banner (more spacious in landscape)
+    const bannerH = isLandscape ? height * 0.20 : height * 0.12;
+    const bannerY = height - borderW - bannerH;
+    const radius = Math.round(base * 0.018);
+
+    ctx.save();
+    roundRectPath(innerX, bannerY, innerW, bannerH, radius);
+    ctx.fillStyle = 'rgba(244, 228, 184, 0.96)';
+    ctx.fill();
+    applyGrain(ctx, innerX, bannerY, innerW, bannerH, 0.16);
+    ctx.strokeStyle = 'rgba(42, 24, 84, 0.22)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // Text layout: left stack (date + city) and right stack (zodiac)
+    const padX = innerW * 0.06;
+    const leftX = innerX + padX;
+    const rightX = innerX + innerW - padX;
+    const midY = bannerY + bannerH / 2;
+
+    // Date
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = PAL.purple;
+    ctx.textAlign = 'left';
+    ctx.font = `700 ${Math.round(base * (isLandscape ? 0.055 : 0.06))}px Fraunces, serif`;
+    ctx.fillText(dateLabel, leftX, midY - bannerH * 0.18);
+
+    // City
+    ctx.font = `italic 600 ${Math.round(base * (isLandscape ? 0.032 : 0.036))}px Inter, sans-serif`;
+    ctx.fillStyle = '#4a1f63';
+    ctx.fillText(cityStr, leftX, midY + bannerH * 0.12);
+
+    // Zodiac (right) - match web style (badge + name)
+    const zodiacName = (ZODIAC_ES[zodiac.name] || zodiac.name).toLowerCase();
+    const badgeSize = Math.round(base * (isLandscape ? 0.07 : 0.065));
+    const gap = Math.round(badgeSize * 0.28);
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${Math.round(base * (isLandscape ? 0.05 : 0.055))}px Fraunces, serif`;
+    ctx.fillStyle = PAL.coral;
+    const textW = ctx.measureText(zodiacName).width;
+    const totalW = badgeSize + gap + textW;
+    const startX = rightX - totalW;
+
+    drawZodiacBadge(startX + badgeSize / 2, midY, badgeSize, zodiac.symbol);
+    ctx.fillText(zodiacName, startX + badgeSize + gap, midY);
+    ctx.restore();
+  }
+
+  return zodiac;
+}
+
+function drawCheckeredBorder(ctx, width, height, bw, rng) {
+  const colors = [PAL.coral, PAL.yellow, PAL.cream, PAL.lavender, PAL.orange];
+  // Background fill on border
+  ctx.fillStyle = PAL.purple;
+  ctx.fillRect(0, 0, width, bw);
+  ctx.fillRect(0, height - bw, width, bw);
+  ctx.fillRect(0, 0, bw, height);
+  ctx.fillRect(width - bw, 0, bw, height);
+
+  const step = bw * 1.2;
+  // Top
+  let i = 0;
+  for (let x = 0; x < width; x += step) {
+    const c = colors[Math.floor(rng() * colors.length)];
+    ctx.fillStyle = c;
+    ctx.fillRect(x, 0, step + 1, bw);
+    i++;
+  }
+  // Bottom
+  for (let x = 0; x < width; x += step) {
+    const c = colors[Math.floor(rng() * colors.length)];
+    ctx.fillStyle = c;
+    ctx.fillRect(x, height - bw, step + 1, bw);
+  }
+  // Left
+  for (let y = bw; y < height - bw; y += step) {
+    const c = colors[Math.floor(rng() * colors.length)];
+    ctx.fillStyle = c;
+    ctx.fillRect(0, y, bw, step + 1);
+  }
+  // Right
+  for (let y = bw; y < height - bw; y += step) {
+    const c = colors[Math.floor(rng() * colors.length)];
+    ctx.fillStyle = c;
+    ctx.fillRect(width - bw, y, bw, step + 1);
+  }
+  // Apply grain to entire border
+  ctx.save();
+  ctx.fillStyle = getGrainPattern(ctx, 0.22);
+  ctx.fillRect(0, 0, width, bw);
+  ctx.fillRect(0, height - bw, width, bw);
+  ctx.fillRect(0, 0, bw, height);
+  ctx.fillRect(width - bw, 0, bw, height);
+  ctx.restore();
+  // Inner dark thin frame
+  ctx.strokeStyle = 'rgba(20, 10, 40, 0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(bw - 0.5, bw - 0.5, width - bw * 2 + 1, height - bw * 2 + 1);
+}
+
+// ---------- UI ----------
+const dateInput = document.getElementById('date');
+const cityInput = document.getElementById('city');
+const generateBtn = document.getElementById('generateBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const canvas = document.getElementById('starCanvas');
+const ctx = canvas.getContext('2d');
+const zodiacTag = document.getElementById('zodiacTag');
+const controlsForm = document.getElementById('controlsForm');
+const formError = document.getElementById('formError');
+const audioToggle = document.getElementById('audioToggle');
+const audioToggleText = document.getElementById('audioToggleText');
+const bgAudio = document.getElementById('bgAudio');
+
+const AUDIO_PREF_KEY = 'mapa_estelar_audio_enabled';
+
+function setAudioUi(enabled) {
+  audioToggle.dataset.state = enabled ? 'playing' : 'paused';
+  const label = enabled ? 'Pausar música' : 'Reproducir música';
+  audioToggle.setAttribute('aria-label', label);
+  audioToggleText.textContent = label;
+}
+
+async function tryPlayAudio() {
+  try {
+    await bgAudio.play();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function setAudioEnabled(enabled) {
+  localStorage.setItem(AUDIO_PREF_KEY, enabled ? '1' : '0');
+  setAudioUi(enabled);
+  if (enabled) {
+    const ok = await tryPlayAudio();
+    if (!ok) {
+      // Browser blocked autoplay; user can press again.
+      bgAudio.pause();
+      bgAudio.currentTime = 0;
+      setAudioUi(false);
+      localStorage.setItem(AUDIO_PREF_KEY, '0');
+    }
+  } else {
+    bgAudio.pause();
+    bgAudio.currentTime = 0;
+  }
+}
+
+function initAudio() {
+  const enabled = localStorage.getItem(AUDIO_PREF_KEY) === '1';
+  setAudioUi(enabled);
+  if (enabled) {
+    // Autoplay best-effort when user already opted in previously.
+    void tryPlayAudio();
+  }
+  audioToggle.addEventListener('click', () => {
+    const nowEnabled = audioToggle.dataset.state !== 'playing';
+    void setAudioEnabled(nowEnabled);
+  });
+}
+
+let currentDateStr = '';
+let currentCity = '';
+let currentDateLabel = '';
+let isGenerated = false;
+
+function formatDateLabelES(d) {
+  const months = ['enero','febrero','marzo','abril','mayo','junio',
+                  'julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  return `${d.getDate()} de ${months[d.getMonth()]} de ${d.getFullYear()}`;
+}
+
+function resizeCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = window.innerWidth * dpr;
+  canvas.height = window.innerHeight * dpr;
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  redraw();
+  positionZodiacTag();
+}
+
+function positionZodiacTag() {
+  // Mobile: pin result block right above the form
+  if (!window.matchMedia('(max-width: 640px)').matches) {
+    zodiacTag.style.top = '';
+    zodiacTag.style.bottom = '';
+    return;
+  }
+  if (!zodiacTag.classList.contains('visible')) return;
+
+  // Wait for layout after content changes
+  requestAnimationFrame(() => {
+    const formRect = controlsForm.getBoundingClientRect();
+    const tagRect = zodiacTag.getBoundingClientRect();
+    const gap = 12;
+    const minTop = 30;
+    const top = Math.max(minTop, formRect.top - tagRect.height - gap);
+    zodiacTag.style.bottom = 'auto';
+    zodiacTag.style.top = `${Math.round(top)}px`;
+  });
+}
+
+function redraw() {
+  drawScene(ctx, {
+    width: window.innerWidth,
+    height: window.innerHeight,
+    dateStr: currentDateStr,
+    cityStr: currentCity,
+    dateLabel: currentDateLabel,
+    mode: 'fullscreen'
+  });
+}
+
+function generate() {
+  const dateStr = dateInput.value;
+  const cityStr = (cityInput.value || '').trim();
+  // Clear previous errors
+  formError.hidden = true;
+  formError.textContent = '';
+  dateInput.removeAttribute('aria-invalid');
+  cityInput.removeAttribute('aria-invalid');
+
+  if (!dateStr || !cityStr) {
+    const missing = [];
+    if (!dateStr) { missing.push('fecha'); dateInput.setAttribute('aria-invalid', 'true'); }
+    if (!cityStr) { missing.push('ciudad'); cityInput.setAttribute('aria-invalid', 'true'); }
+    formError.textContent = `Falta ${missing.join(' y ')}. Completa el formulario para generar tu mapa estelar.`;
+    formError.hidden = false;
+    zodiacTag.classList.remove('visible');
+    // Move focus to the first missing field (keyboard + SR)
+    ( !dateStr ? dateInput : cityInput ).focus();
+    return;
+  }
+  const date = new Date(dateStr + 'T00:00:00');
+  currentDateStr = dateStr;
+  currentCity = cityStr;
+  currentDateLabel = formatDateLabelES(date);
+  isGenerated = true;
+
+  const zodiac = drawScene(ctx, {
+    width: window.innerWidth,
+    height: window.innerHeight,
+    dateStr,
+    cityStr,
+    dateLabel: currentDateLabel,
+    mode: 'fullscreen'
+  });
+
+  const zodiacName = ZODIAC_ES[zodiac.name] || zodiac.name;
+  // Force text presentation (non-emoji) using variation selector U+FE0E
+  const zodiacGlyph = `${zodiac.symbol}\uFE0E`;
+  zodiacTag.innerHTML = `${currentDateLabel}<br>${currentCity}<span class="name"><span class="badge" aria-hidden="true">${zodiacGlyph}</span>${zodiacName.toLowerCase()}</span>`;
+  zodiacTag.classList.add('visible');
+  downloadBtn.disabled = false;
+  positionZodiacTag();
+}
+
+function download() {
+  if (!currentDateStr) return;
+  const posterCanvas = document.createElement('canvas');
+  // Instagram Story format (9:16)
+  posterCanvas.width = 1080;
+  posterCanvas.height = 1920;
+  const pctx = posterCanvas.getContext('2d');
+  // Reset grain pattern for poster scale
+  grainPattern = null;
+  drawScene(pctx, {
+    width: posterCanvas.width,
+    height: posterCanvas.height,
+    dateStr: currentDateStr,
+    cityStr: currentCity,
+    dateLabel: currentDateLabel,
+    mode: 'poster'
+  });
+  // Reset grain pattern again for fullscreen
+  grainPattern = null;
+
+  const link = document.createElement('a');
+  const safeCity = currentCity.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+  link.download = `mapa-estelar-${currentDateStr}-${safeCity}.png`;
+  link.href = posterCanvas.toDataURL('image/png');
+  link.click();
+}
+
+controlsForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  generate();
+});
+downloadBtn.addEventListener('click', download);
+
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(resizeCanvas, 80);
+});
+
+const today = new Date();
+dateInput.value = today.toISOString().split('T')[0];
+resizeCanvas();
+initAudio();
+</script>
+</body>
+</html>
